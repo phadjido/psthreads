@@ -55,7 +55,7 @@
 #define REDZONE 0
 /*_UTH_PAGE_SIZE*/
 
-static char *_uth_new_stk_segment(int size, void *raddr);
+static char *_uth_new_stk_segment(int size, void **raddr);
 
 /*
  * Create a new stack
@@ -65,7 +65,7 @@ uth_stack_t *_uth_stack_new(uth_stack_t *stackinfo, int stack_size)
 	uth_stack_t *ts = stackinfo;
 	
 	ts->vaddr_size = stack_size + 2*REDZONE;
-	ts->vaddr = _uth_new_stk_segment(ts->vaddr_size /*+ _ST_PAGE_SIZE*/, &ts->raddr);
+	ts->vaddr = _uth_new_stk_segment(ts->vaddr_size /*+ _ST_PAGE_SIZE*/, (void **)&ts->raddr);
 	if (!ts->vaddr) {
 		printf("_uth_new_stk_segment returned NULL!\n");
 		return NULL;
@@ -133,7 +133,7 @@ void _uth_stack_free(uth_stack_t *ts)
  * Allocate memory for a new stack
  */
 
-static char *_uth_new_stk_segment(int size, void *raddr)
+static char *_uth_new_stk_segment(int size, void **raddr)
 {
 #if defined(UTH_MALLOC_STACK)
 	void *vaddr;
@@ -142,38 +142,39 @@ static char *_uth_new_stk_segment(int size, void *raddr)
 	vaddr = _ort_calloc_aligned_ex(size, size, raddr);
 //	vaddr = raddr = memalign(size, size);
 #else
-	vaddr = raddr = malloc(size);	/* calloc ? */
+	vaddr = *raddr = malloc(size);	/* calloc ? */
 #endif
+
 #else   /* MMAP - not used */
 	static int zero_fd = -1;
 	int mmap_flags = MAP_PRIVATE;
 	void *vaddr;
 
 #if defined (MD_USE_SYSV_ANON_MMAP)
-        if (zero_fd < 0) {
-                if ((zero_fd = open("/dev/zero", O_RDWR, 0)) < 0)
-                        return NULL;
-                fcntl(zero_fd, F_SETFD, FD_CLOEXEC);
-        }
+	if (zero_fd < 0) {
+		if ((zero_fd = open("/dev/zero", O_RDWR, 0)) < 0)
+			return NULL;
+		fcntl(zero_fd, F_SETFD, FD_CLOEXEC);
+	}
 #elif defined (MD_USE_BSD_ANON_MMAP)
-        mmap_flags |= MAP_ANON;
+	mmap_flags |= MAP_ANON;
 #else
 #error Unknown OS
 #endif
 
 #if defined(UTH_SI_SB)
-	raddr = mmap(NULL, 2*size, PROT_READ | PROT_WRITE, mmap_flags, zero_fd, 0);
+	*raddr = mmap(NULL, 2*size, PROT_READ | PROT_WRITE, mmap_flags, zero_fd, 0);
 #else
-	raddr = mmap(NULL, size, PROT_READ | PROT_WRITE, mmap_flags, zero_fd, 0);
+	*raddr = mmap(NULL, size, PROT_READ | PROT_WRITE, mmap_flags, zero_fd, 0);
 #endif
-	if (raddr == MAP_FAILED) {
-		raddr = NULL;
+	if (*raddr == MAP_FAILED) {
+		*raddr = NULL;
 		return NULL;	/* vaddr */
 	}
 #if defined(UTH_SI_SB)
 	vaddr = (void *) ((((unsigned long)raddr + size - 1) / size) * size);
 #else
-	vaddr = raddr;
+	vaddr = *raddr;
 #endif
 
 #endif /* UTH_MALLOC_STACK */

@@ -254,8 +254,9 @@ static inline psthread_t *stealing(int vp)
 				return thread;
 			}
 		}
-		return NULL;
-	}
+	} // while
+	return NULL;
+
 	}
 #endif
 
@@ -890,6 +891,8 @@ int psthread_init(int vps, unsigned long stacksize)
 		}
 		pthread_mutex_unlock(&gm);
 
+
+		pthread_attr_destroy(&attr);
 	}
 
 	return 0;
@@ -906,6 +909,7 @@ static inline void _psthread_exit(psthread_t *me)
 
 //	if (me->staticmem == 0xFABE) _lock_acquire(&me->lock);
 
+	_lock_acquire(&me->lock);	// proposed by my friend
 	me->state = _PS_ZOMBIE;
 
 	/* If I am joinable */
@@ -925,7 +929,7 @@ static inline void _psthread_exit(psthread_t *me)
 	}
 
 #if defined(PS_P2P_HANDOFF)
-        {
+	{
 		psthread_t *thread = NULL;
 		_ps_unlock_thread(vp) = NULL;
 		_ps_vp_schedule_stage1(vp);
@@ -1040,6 +1044,7 @@ int psthread_create(psthread_t **t, psthread_attr_t *attr, void (*start)(void *a
 	thread->detachstate= (attr == NULL)? 0: attr->detachstate;
 	thread->staticmem = 0;
 	thread->cleanup = NULL;
+	thread->toq = NULL;
 	thread->parent = me;
 	memset(thread->tls, 0, MAX_TLS_KEYS*sizeof(void *));
 
@@ -1143,14 +1148,15 @@ int psthread_create_ex(psthread_t **t, psthread_attr_t *attr, void (*start)(void
 #endif
 	if (thread == NULL) {
 		thread = _ort_calloc_aligned(sizeof(psthread_t), NULL);
-	}
 
-	if (thread == NULL) {
-		return EAGAIN;
+		if (thread == NULL) {
+			return EAGAIN;
+		}
+
+		_lock_init(&thread->lock);
 	}
 
 	/* moved some of initialization here */
-	_lock_init(&thread->lock);
 label100:
 	thread->prev = thread->next = NULL;
 	thread->nchildren = 0;
@@ -1242,7 +1248,7 @@ int psthread_enqueue_tail(psthread_t *thread, int queue)
 int psthread_enqueue_bunch_tail(psthread_t **thread, int n, int queue)
 {
 	int i;
-	if ((queue < -1) || (queue >= _ps_nvps))
+	if ((queue < -1) || (queue >= _ps_nvps) || n < 0)
 		return EINVAL;
 
 	if (n == 0)
