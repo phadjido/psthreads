@@ -89,7 +89,7 @@
     /* Most (?) SGI systems, such as the Origins & Onyxes guarantee
      * sequential consistency so nothing needs to be done. 
      */
-    #define FENCE  
+    #define FENCE
   #else
     #define FENCE asm volatile("sync")
   #endif

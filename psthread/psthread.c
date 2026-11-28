@@ -187,10 +187,10 @@ static inline psthread_t *stealing(int vp)
 		if (thread) _stl_hit2[vp][i][0]++;
 #endif
 		i = (i + 1) % _ps_nvps;
-	}                  
+	}
 #endif
 
-#if 1
+#if 0
 	int GroupSize = 2;
 	int GroupId, GroupBaseVP;
 	char visited[MAX_VPS];
@@ -211,6 +211,51 @@ static inline psthread_t *stealing(int vp)
 			i = (i + 1) % GroupSize + GroupBaseVP;
 		}
 		GroupSize *= 2;
+	}
+#endif
+
+#if 1
+	{
+	int i, step;
+	int group_size = 1;
+
+	unsigned char visited[MAX_VPS] = {0};
+	psthread_t *thread = NULL;
+
+	while (group_size < _ps_nvps) {
+		int base, count;
+
+		group_size = (group_size > _ps_nvps / 2) ? _ps_nvps : 2 * group_size;
+
+		base = (vp / group_size) * group_size;
+		count = _ps_nvps - base;
+
+		if (count > group_size)
+			count = group_size;
+
+		for (step = 1; step < count; step++) {
+			i = base + (vp - base + step) % count;
+
+			if (visited[i])
+				continue;
+
+			visited[i] = 1;
+
+			if (!_ps_rdq) {
+				_dequeue_end(&_ps_local_ready_queue[i], &thread);
+			} else {
+				_dequeue(&_ps_local_ready_queue[i], &thread);
+			}
+
+			if (thread != NULL) {
+#if defined(PS_STATS)
+				_stl_hit2[vp][i][0]++;
+#endif
+				return thread;
+			}
+		}
+		return NULL;
+	}
 	}
 #endif
 
@@ -325,7 +370,7 @@ static inline psthread_t *_ps_vp_schedule_stage2(long vp)
 #include "sysdeps.h"
 #define YIELD_IMMEDIATELY 0
 #define YIELD_FREQUENTLY  50
-#define YIELD_OCCASIONALY 150                 
+#define YIELD_OCCASIONALY 150
 #define YIELD_RARELY      500
 
 //#define PS_WAIT_WHILE(trials_before_yielding) { \
@@ -350,6 +395,7 @@ static inline psthread_t *_ps_vp_schedule_stage2(long vp)
 //#define FENCE	_ps_bad_fence()
 //#define FENCE asm volatile("cpuid" : : : "%eax", "%ebx", "%ecx", "%edx")
 //#define FENCE asm volatile("mfence" : : : "memory");
+//#define FENCE __asm__ __volatile__("dmb ish" ::: "memory")
 #define FENCE
 
 
@@ -464,7 +510,7 @@ static void psthread_switch(psthread_t *from, psthread_t *to)
         int vp = uth_get_vpid();
         psthread_t *me = from;
 
-	to->toq = me;
+				to->toq = me;
         me->state = _PS_RUNNABLE;
         to->state = _PS_RUNNING;
         to->vpid = vp;
@@ -690,19 +736,34 @@ int psthread_init(int vps, unsigned long stacksize)
 
 	printf("psthread_init(%d, %ld) called [%s]\n", vps, stacksize, PWD);
 
+	char *s = getenv("PSTHREADS_NVPS");
+
+	if (s != NULL) {
+		char *end;
+		long value;
+
+		errno = 0;
+		value = strtol(s, &end, 10);
+
+		if (errno == ERANGE || end == s || *end != '\0' || value < 1 || value > MAX_VPS)
+			return EINVAL;
+
+		vps = (int)value;
+		printf("psthread_init: overriding for %d workers\n", vps);
+	}
+
+	if (vps < 1 || vps > MAX_VPS)
+		return EINVAL;
+
 	_ps_gdata = (struct _ps_global_data *) _ort_calloc_aligned(sizeof(struct _ps_global_data), NULL);
 	_ps_nvps = vps;
 	_ps_vp_created=1;
 	_ps_stacksize = stacksize;
 #if 1	/* override */
 	{
-	char *s, ch;
-	s = (char *) getenv("PSTHREADS_NVPS");
-	if (s != 0 && sscanf(s, "%ld", &i) == 1 && i > 0)
-		_ps_nvps = i;
+	char *s;
 
-	printf("psthread_init: overriding for %d workers\n", _ps_nvps);
-
+  _ps_stealing_env = 0;
 	s = (char *) getenv("PSTHREADS_STEALING");
 	if (s != 0 && sscanf(s, "%ld", &i) == 1 && i >= 0 && i <= 2) {
 		printf("work stealing...[%ld]\n", i);
@@ -719,29 +780,28 @@ int psthread_init(int vps, unsigned long stacksize)
 		_ps_bindcpu = 1;
 
 	s = (char *) getenv("PSTHREADS_LDQ");
-	if (s != 0 && sscanf(s, "%c", &ch) == 1 && i > 0) {
-		if (ch == 'H' || ch == 'h')
+	if (s != NULL) {
+		if (*s == 'H' || *s == 'h')
 			_ps_ldq=1;
-		if (ch == 'E' || ch == 'e')
+		if (*s == 'E' || *s == 'e')
 			_ps_ldq=0;
 	}
 
 	s = (char *) getenv("PSTHREADS_RDQ");
-	if (s != 0 && sscanf(s, "%c", &ch) == 1 && i > 0) {
-		if (ch == 'H' || ch == 'h')
+	if (s != NULL) {
+		if (*s == 'H' || *s == 'h')
 			_ps_rdq=1;
-		if (ch == 'E' || ch == 'e')
+		if (*s == 'E' || *s == 'e')
 			_ps_rdq=0;
 	}
 
 	s = (char *) getenv("PSTHREADS_GDQ");
-	if (s != 0 && sscanf(s, "%c", &ch) == 1 && i > 0) {
-		if (ch == 'H' || ch == 'h')
+	if (s != NULL) {
+		if (*s == 'H' || *s == 'h')
 			_ps_gdq=1;
-		if (ch == 'E' || ch == 'e')
+		if (*s == 'E' || *s == 'e')
 			_ps_gdq=0;
 	}
-
 	}
 #endif
 
@@ -961,17 +1021,19 @@ int psthread_create(psthread_t **t, psthread_attr_t *attr, void (*start)(void *a
 #endif
 	if (thread == NULL) {
 		thread = _ort_calloc_aligned(sizeof(psthread_t), NULL);	/* thread->realmem */
-		if (thread) _ps_thread_created(me->vpid)++;
-	}
 
-	if (thread == NULL) {
-		return EAGAIN;
+		if (thread == NULL) {
+			return EAGAIN;
+		}
+
+		_ps_thread_created(me->vpid)++;
+		_lock_init(&thread->lock);
 	}
 
 	/* Initialize thread */
 	thread->start = start;
 	thread->arg = arg;
-	_lock_init(&thread->lock);
+	//_lock_init(&thread->lock);
 	thread->prev = thread->next = NULL;
 	thread->vpid = -1;
 	thread->nchildren = 0;
@@ -1088,16 +1150,16 @@ int psthread_create_ex(psthread_t **t, psthread_attr_t *attr, void (*start)(void
 	}
 
 	/* moved some of initialization here */
-//label100:
 	_lock_init(&thread->lock);
+label100:
 	thread->prev = thread->next = NULL;
 	thread->nchildren = 0;
 	thread->cleanup = NULL;
-//	thread->context = NULL;
 	thread->staticmem = 0xFABE;
 	memset(thread->tls, 0, MAX_TLS_KEYS*sizeof(void *));	//???
-label100:
+//label100:
 	/* Initialize thread */
+	thread->toq = NULL;
 	thread->context = NULL;
 	thread->start = start;
 	thread->arg = arg;
@@ -1183,10 +1245,23 @@ int psthread_enqueue_bunch_tail(psthread_t **thread, int n, int queue)
 	if ((queue < -1) || (queue >= _ps_nvps))
 		return EINVAL;
 
+	if (n == 0)
+		return 0;
+
+	if (thread == NULL)
+		return EINVAL;
+
 	for (i = 0; i < n; i++) {
-//		thread[i]->prev = thread[i]->next = NULL;
+		if (thread[i] == NULL)
+			return EINVAL;
+	}
+
+#if defined(LOCK_QUEUES)
+	for (i = 0; i < n; i++) {
+		thread[i]->prev = thread[i]->next = NULL;	// why was this in comments?
 		thread[i]->state = _PS_RUNNABLE;
 	}
+
 	for (i = 1; i < n; i++) {
 		thread[i-1]->next = thread[i];
 		thread[i]->prev = thread[i-1];
@@ -1195,14 +1270,21 @@ int psthread_enqueue_bunch_tail(psthread_t **thread, int n, int queue)
 #if defined(PS_GLOBAL_QUEUE_ONLY)
 	queue = -1;
 #endif
-#if 1
+
 	if (queue == -1) {
 		_enqueue_bunch_tail(&_ps_ready_queue, thread[0], thread[n-1]);
 	}
 	else {
 		_enqueue_bunch_tail(&_ps_local_ready_queue[queue], thread[0], thread[n-1]);
 	}
+
+#else
+
+	for (i = 0; i < n; i++)
+		psthread_enqueue_tail(thread[i], queue);
+
 #endif
+
 	return 0;
 }
 
@@ -1308,9 +1390,9 @@ void psthread_cond_wait_ex (psthread_t *me, psthread_cond_t *cond, psthread_lock
 	if (me == NULL) me = psthread_self();
 	vp = me->vpid;
 
-	if (lock != NULL) {
-		_lock_acquire(&me->lock);
-	}
+	//if (lock != NULL) {	// why what like that?
+	_lock_acquire(&me->lock);
+	//}
 
 	_enqueue_tail(cond, me);
 
@@ -1335,9 +1417,9 @@ void psthread_cond_wait (psthread_cond_t *cond, psthread_lock_t *lock)
 	psthread_t *me = psthread_self();
 	int vp = me->vpid;
 
-	if (lock != NULL) {
-		_lock_acquire(&me->lock);
-	}
+	//if (lock != NULL) { // why was like that?
+	_lock_acquire(&me->lock);
+	//}
 
 	_enqueue_tail(cond, me);
 
@@ -1375,7 +1457,7 @@ void psthread_cond_signal (psthread_cond_t *cond)
 #endif
 	}
 	else {
-		_queue_init(cond);	/* is it necessary ? */
+		/* _queue_init(cond);*/	/* is it necessary? -> disabled as advised by a friend */
 	}
 }
 
@@ -1405,14 +1487,22 @@ void psthread_cond_broadcast (psthread_cond_t *cond)
 {
 	psthread_t *thread, *next;
 
-	thread = _queue_head(cond);
-	_queue_init(cond);
+//	thread = _queue_head(cond);
+//	_queue_init(cond);
+	_lock_acquire(&cond->q.lock);
+
+	thread = cond->q.head;
+	cond->q.head = NULL;
+	cond->q.tail = NULL;
+	_lock_release(&cond->q.lock);
+
 	while (thread != NULL) {
 		_lock_acquire(&thread->lock);
 		next = thread->next;
 		thread->prev = thread->next = NULL;
 		thread->state = _PS_RUNNABLE;
 		_lock_release(&thread->lock);
+
 #if defined(PS_GLOBAL_QUEUE_ONLY)
 		_enqueue_head(&_ps_ready_queue, thread);
 #else
@@ -1664,8 +1754,19 @@ int psthread_barrier_destroy_ex (psthread_barrier_ex_t *barrier)
 	 */
 
 	_lock_destroy (&barrier->mutex);
+	//free(barrier->threads);
+	//free(barrier->arrived);
+
+#if defined(PS_BAREX_QUEUE)
 	free(barrier->threads);
+	barrier->threads = NULL;
+#endif
+
+#if defined(PS_BAREX_YIELD)
 	free(barrier->arrived);
+	barrier->arrived = NULL;
+#endif
+
 	return 0;
 }
 
