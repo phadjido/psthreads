@@ -23,7 +23,7 @@
 /*! \file uth_test.c
     \brief Base application for checking UthLib (see documentation file)
  */
- 
+
 #include <pthread.h>
 #include "uth.h"
 #include <stdio.h>
@@ -44,7 +44,7 @@ void workerFunc(void* arg)
 	gvar++; lvar++;
 
 	printf("[0x%lx] round one: arg (%ld / %ld)\t [local = %d global = %d]\n",
-		(unsigned long) uth_self(), id, (long) uth_getarg(uth_self()), lvar, gvar); 
+		(unsigned long) uth_self(), id, (long) uth_getarg(uth_self()), lvar, gvar);
 	if (id == NumThreads-1)
 		uth_switchto_ex(0, worker[id], virtualprocessorA);
 	else
@@ -83,7 +83,7 @@ int main(void)
 	long i;
 	pthread_t pth;
 	pthread_attr_t attr;
-	long status;
+	void *status;
 
 	pthread_attr_init(&attr);
 	pthread_attr_setscope(&attr, PTHREAD_SCOPE_SYSTEM);
@@ -104,10 +104,10 @@ int main(void)
 		(unsigned long) uth_self(), gvar);
 
 	pthread_create(&pth, &attr, kernelthreadfunc, NULL);
-	pthread_join(pth, (void *)&status);
+	pthread_join(pth, &status);
 
 	for(i=0; i<NumThreads; ++i)		uth_delete(worker[i]);
 
 	printf("[0x%lx] master thread A exits\n", (unsigned long) uth_self());
-	return (gvar == (2*NumThreads));
+	return (gvar == (2*NumThreads)) ? 0: 1;
 }

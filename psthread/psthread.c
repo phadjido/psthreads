@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
+#include <limits.h>
 
 #include <uth.h>
 
@@ -117,7 +118,7 @@ int psthread_stealing(int status)
 int psthread_create (psthread_t **t, psthread_attr_t *attr, void (*start)(void *arg), void *arg);
 /*inline*/ psthread_t *psthread_self();
 /*inline*/ psthread_t *psthread_self_ex(int vp);
-/*inline*/ psthread_t *psthread_self_stk();
+///*inline*/ psthread_t *psthread_self_stk();
 static void _ps_thread_main(void *arg);
 
 
@@ -266,20 +267,30 @@ static inline psthread_t *stealing(int vp)
 static inline void _ps_recycle(psthread_t *thread, int context)
 {
 	int vp = thread->vpid;
-	if (context) uth_delete(thread->context);
+	int persistent = (thread->staticmem == 0xFABE);
+
+	if (context && thread->context != NULL)
+		uth_delete(thread->context);
+
 	thread->context = NULL;
 	thread->state = _PS_FREED;
-	_lock_release(&thread->lock);   /* is it required ? */
 
-	if (thread->staticmem == 0xFABE) return;
+	_lock_release(&thread->lock);
+
+	if (persistent)
+		return;
+
 #if defined(UTH_REUSE)
+
 #if defined(UTH_LOCAL_REUSE)
-	_enqueue_head_bare(&_ps_lreuse_queue[vp], thread);
+    _enqueue_head_bare(&_ps_lreuse_queue[vp], thread);
 #else
-	_enqueue_head(&_ps_reuse_queue, thread);
+    _enqueue_head(&_ps_reuse_queue, thread);
 #endif
+
 #else
-	//free(thread->realmem);        /* is missing */
+    _lock_destroy(&thread->lock);
+    free(thread);
 #endif
 }
 
@@ -522,9 +533,9 @@ static void psthread_switch(psthread_t *from, psthread_t *to)
 }
 
 pthread_t psthread_vpid(int vp)
-{                  
-        return _ps_vpid[vp];
-}  
+{
+	return _ps_vpid[vp];
+}
 
 #endif
 
@@ -583,27 +594,27 @@ static void *_ps_init_vp(void *arg)
 	long vp = (long) arg;
 	psthread_t *thread;
 	psthread_attr_t ps_attr = PSTHREAD_ATTR_INITIALIZER;
-	char *sp;
 	uth_t me;
-	
+
 	me = uth_vp_init(vp,0);
-        _bind_cpu(vp);
+	_ps_vpid[vp] = pthread_self();
+  _bind_cpu(vp);
 
 	/*
 	 * Initialize primordial thread for this virtual processor
 	 */
-	
+
 	thread = (psthread_t *) _ort_calloc_aligned(sizeof(psthread_t), NULL);
 	if (!thread)
 		return (void *) EAGAIN;
-	
+
 	thread->state = _PS_RUNNING;
 	thread->nchildren = -1;
 	thread->context = me;	/* uth_vp_init has already assigned an underlying thread (uth) to the current virtual processor  */
 	uth_setarg(me, thread);	/* associate this user level thread with the corrersponding uth */
 	_lock_init(&thread->lock);
 	thread->vpid = vp;
-	
+
 	/*
 	 * Create scheduler thread
 	 */
@@ -612,8 +623,10 @@ static void *_ps_init_vp(void *arg)
 
 	if (!_ps_scheduler_thread(vp))
 		return NULL;
-	
+
+#if 0
 //	_ps_scheduler_thread(vp)->context = uth_create(_ps_thread_main, _ps_scheduler_thread(vp));
+	char *sp;
 #if defined(UTH_SI_SB)
 	sp = _ort_calloc_aligned_ex(_ps_stacksize, _ps_stacksize, NULL);
 #else
@@ -622,13 +635,20 @@ static void *_ps_init_vp(void *arg)
 //	printf("sp = %p\n", sp);
 	_ps_scheduler_thread(vp)->context = uth_create_sp(_ps_thread_main, _ps_scheduler_thread(vp), _ps_stacksize, sp);
 
-	
+#else	// back to the basic, not sure why I had chosen the detailed path
+	_ps_scheduler_thread(vp)->context = uth_create(_ps_thread_main, _ps_scheduler_thread(vp));
+	if (_ps_scheduler_thread(vp)->context == NULL) {
+		fprintf(stderr, "[PSTHREADS] scheduler allocation failed\n");
+		abort();
+	}
+#endif
+
 	pthread_mutex_lock(&gm);
 	_ps_vp_created++;
 	pthread_mutex_unlock(&gm);
 
 	uth_switchto_ex(vp, NULL, _ps_scheduler_thread(vp)->context);
-	
+
 	/* Never returns here */
 	return 0;
 }
@@ -725,17 +745,19 @@ void psthread_stats()
  * Initializes the library structures, creates virtual processors and
  * scheduler threads.
  */
-int psthread_init(int vps, unsigned long stacksize)
+int psthread_init(int vps, int stacksize)
 {
 	psthread_t *thread;
 	long i = 0;
 	pthread_t dummy;
 	pthread_attr_t attr;
 	psthread_attr_t ps_attr = PSTHREAD_ATTR_INITIALIZER;
-	char *sp;
 	uth_t me;
 
-	printf("psthread_init(%d, %ld) called [%s]\n", vps, stacksize, PWD);
+	printf("psthread_init(%d, %d) called [%s]\n", vps, stacksize, PWD);
+
+	if (stacksize > INT_MAX)
+		return EINVAL;
 
 	char *s = getenv("PSTHREADS_NVPS");
 
@@ -818,7 +840,8 @@ int psthread_init(int vps, unsigned long stacksize)
 	uth_init(_ps_stacksize);	/* Initialize uthlib */
 	_ps_stacksize = uth_get_stacksize();
 	me = uth_vp_init(0,0);	/* Initialize the first virtual processor (Posix Thread) */
-        _bind_cpu(0);
+	_ps_vpid[0] = pthread_self();
+	_bind_cpu(0);
 
 	/*
 	 * Initialize primordial thread for this virtual processor
@@ -845,7 +868,9 @@ int psthread_init(int vps, unsigned long stacksize)
 	if (!_ps_scheduler_thread(0))
 		return EAGAIN;
 
+#if 0
 //	_ps_scheduler_thread(0)->context = uth_create(_ps_thread_main, _ps_scheduler_thread(0));
+	char *sp;
 #if defined(UTH_SI_SB)
 	sp = _ort_calloc_aligned_ex(_ps_stacksize, _ps_stacksize, NULL);
 #else
@@ -853,6 +878,14 @@ int psthread_init(int vps, unsigned long stacksize)
 #endif
 //	printf("sp = %p\n", sp);
 	_ps_scheduler_thread(0)->context = uth_create_sp(_ps_thread_main, _ps_scheduler_thread(0), _ps_stacksize, sp);
+#else
+	_ps_scheduler_thread(0)->context = uth_create(_ps_thread_main, _ps_scheduler_thread(0));
+	if (_ps_scheduler_thread(0)->context == NULL) {
+		fprintf(stderr, "[PSTHREADS] scheduler allocation failed\n");
+		abort();
+	}
+#endif
+
 
 	/*
 	 * Create the rest virtual processors
@@ -1092,7 +1125,14 @@ char *psthread_alloc_desc(int n)
 	psthread_t *t;
 	int i;
 
-	t = calloc(1, n*sizeof(psthread_t));
+	if (n <= 0)
+		return NULL;
+
+	t = calloc((size_t)n, sizeof(*t));
+
+	if (t == NULL)
+		return NULL;
+
 	for (i = 0; i < n; i++) {
 		t[i].staticmem = 0xFABE;
 		t[i].state = _PS_FREED;
@@ -1100,6 +1140,38 @@ char *psthread_alloc_desc(int n)
 	}
 	return (char *)t;
 }
+
+int psthread_free_desc(char *base, int n)
+{
+	psthread_t *threads = (psthread_t *)base;
+	int i;
+
+	if (base == NULL || n <= 0)
+		return EINVAL;
+
+	for (i = 0; i < n; i++) {
+		int available;
+
+		_lock_acquire(&threads[i].lock);
+
+		available =
+			threads[i].staticmem == 0xFABE &&
+			threads[i].state == _PS_FREED;
+
+		_lock_release(&threads[i].lock);
+
+		if (!available)
+			return EBUSY;
+	}
+
+	for (i = 0; i < n; i++)
+		_lock_destroy(&threads[i].lock);
+
+	free(base);
+
+	return 0;
+}
+
 
 int psthread_create_ex(psthread_t **t, psthread_attr_t *attr, void (*start)(void *arg), void *arg)
 {

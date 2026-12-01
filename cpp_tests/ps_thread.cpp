@@ -24,13 +24,10 @@
     \brief Simple application case
  */
 
-extern "C"
-{
-#include <psthread.h>
-void uth_info(void);
-}
 #include <stdio.h>
 #include <stdlib.h>
+#include <psthread.h>
+#include <uth.h>
 
 static psthread_t maintid;
 
@@ -68,10 +65,10 @@ public:
 
 	static void mythread(void *arg)
 	{
-		ThreadArgs *a = (ThreadArgs *)arg;
+		//ThreadArgs *a = (ThreadArgs *)arg;
 		int i;
 		psthread_t t = psthread_self();
-		fprintf(stderr, "thread(%ld) started on vp %d. [stack = %p] \n", t, psthread_current_vp(), (char *)&i);
+		fprintf(stderr, "thread(%p) started on vp %d. [stack = %p] \n", t, psthread_current_vp(), (char *)&i);
 		return;
 	}
 
@@ -132,7 +129,7 @@ void mythread(void *arg)
 int main(int argc, char *argv[])
 {
 	double t0, t1;
-	psthread_t tid[1] = {0};
+	psthread_t tid[USER_LEVEL_THREADS] = {0};
 	long i;
 	psthread_version();
 	printf("main stack = %p\n", (char *)&i);
@@ -158,7 +155,7 @@ int main(int argc, char *argv[])
 	psthread_enqueue(Args->SysThread, -1);
 	psthread_waitall();
 
-#if 0
+#if 1
 
 	for (i = 0; i < USER_LEVEL_THREADS; i++) {
 		psthread_create(&tid[i],NULL,mythread,(void *)i);

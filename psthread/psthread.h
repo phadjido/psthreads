@@ -27,8 +27,8 @@
 #ifndef __PS_THREAD_H__
 #define __PS_THREAD_H__
 
-#define PSTHREAD_VERSION	(104)
- 
+#define PSTHREAD_VERSION	(105)
+
 #include "locks.h"
 
 
@@ -67,9 +67,9 @@ typedef _lock_t psthread_lock_t;
 
 typedef union psthread_cond_tag {	/* or struct without q */
 	struct {
-		psthread_lock_t lock;
 		psthread_t head;
 		psthread_t tail;
+		psthread_lock_t lock;
 	} q;
 	char pad[CACHE_LINE_SIZE];
 } psthread_cond_t;
@@ -126,23 +126,28 @@ typedef struct psthread_barrier_ex_tag {
  * Interface
  */
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 int psthread_init(int vps, unsigned long stacksize);
 
 int psthread_create (psthread_t *t, psthread_attr_t *att, void (*start)(void *arg), void *arg);
 int psthread_create_ex (psthread_t *t, psthread_attr_t *att, void (*start)(void *arg), void *arg);
-int psthread_waitall();
+int psthread_waitall(void);
 
 int psthread_enqueue(psthread_t thread, int queue);
 int psthread_enqueue_head(psthread_t thread, int queue);
 int psthread_enqueue_tail(psthread_t thread, int queue);
+int psthread_enqueue_tail_prv(psthread_t thread, int queue);
 int psthread_enqueue_bunch_tail(psthread_t *thread, int nthreads, int queue);
 
 psthread_t psthread_self(void);
 psthread_t psthread_self_ex(int vp);
-psthread_t psthread_self_stk(void);
-void psthread_exit();
-void psthread_yield();
-void psthread_sleep(int ms);
+//psthread_t psthread_self_stk(void);
+void psthread_exit(void);
+void psthread_yield(void);
+//void psthread_sleep(int ms);
 void psthread_switch_and_yield(psthread_t from, psthread_t to);
 
 void psthread_lock_init(psthread_lock_t *spin);
@@ -167,9 +172,10 @@ int psthread_barrier_init_ex (psthread_barrier_ex_t *barrier, int count);
 int psthread_barrier_destroy_ex (psthread_barrier_ex_t *barrier);
 int psthread_barrier_wait_ex (psthread_barrier_ex_t *barrier, int id);
 
-double psthread_gettime();
+double psthread_gettime(void);
 
 int psthread_key_create(psthread_key_t *key, void *destructor);
+int psthread_key_delete(psthread_key_t key);
 void *psthread_getspecific(psthread_key_t key);
 int psthread_setspecific(psthread_key_t key, const void *value);
 int psthread_key_clone(psthread_t thread1, psthread_t thread2);
@@ -184,6 +190,16 @@ int psthread_stealing(int status);
 
 void psthread_version(void);
 void psthread_stats(void);
+
+int psthread_get_tsize(void);
+char *psthread_alloc_desc(int n);
+void psthread_set_fabe(psthread_t t); // void psthread_desc_init(psthread_t t);
+
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* !__PS_THREAD_H__ */
 
 

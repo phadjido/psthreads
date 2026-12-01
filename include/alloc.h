@@ -30,40 +30,47 @@
 #include "ps_config.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
-/* borrowed from OMPi's lib/ort.c */
-static void * _ort_calloc(int size)
-{ 
-  void *a;
-
-  if ((a = calloc(1, size)) == NULL) {
-    printf("[PSTHREADS]: memory allocation failed\n"); exit(1);
-  }
-  return (a);
-} 
-
-static void * _ort_calloc_aligned(int size, void **actual)
+/* borrowed and adapted from OMPi's lib/ort.c */
+static inline void *_ort_calloc(size_t size)
 {
-	if (actual == NULL) {
-		void *tmp;
+	void *ptr = calloc(1, size);
 
-		tmp = _ort_calloc(size + CACHE_LINE_SIZE - 1);
-		return ( (void *) ( (((unsigned long) (tmp)) + CACHE_LINE_SIZE - 1) & (-CACHE_LINE_SIZE) ) );
+	if (ptr == NULL) {
+		fprintf(stderr, "[PSTHREADS] memory allocation failed\n");
+		exit(EXIT_FAILURE);
 	}
-	*actual = _ort_calloc(size + CACHE_LINE_SIZE - 1);
-	return ( (void *) ( (((unsigned long) (*actual)) + CACHE_LINE_SIZE - 1) & (-CACHE_LINE_SIZE) ) );
+
+	return ptr;
 }
 
-static void * _ort_calloc_aligned_ex(int size, int alignment, void **actual)
+static inline void *_ort_calloc_aligned_ex(size_t size, size_t alignment, void **actual)
 {
-	if (actual == NULL) {
-		void *tmp;
+	void *ptr = NULL;
+	int rc;
 
-		tmp = _ort_calloc(size + alignment - 1);
-		return ( (void *) ( (((unsigned long) (tmp)) + alignment - 1) & (-alignment) ) );
+	rc = posix_memalign(&ptr, alignment, size);
+
+	if (rc != 0) {
+		fprintf(stderr,"[PSTHREADS] aligned allocation failed: %s\n", strerror(rc));
+		exit(EXIT_FAILURE);
 	}
-	*actual = _ort_calloc(size + alignment - 1);
-	return ( (void *) ( (((unsigned long) (*actual)) + alignment - 1) & (-alignment) ) );
+
+	memset(ptr, 0, size);
+
+	if (actual != NULL)
+		*actual = ptr;
+
+	return ptr;
 }
+
+static inline void *_ort_calloc_aligned(size_t size, void **actual)
+{
+	return _ort_calloc_aligned_ex(size, CACHE_LINE_SIZE, actual);
+}
+
+
+
 
 #endif

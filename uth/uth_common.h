@@ -85,41 +85,46 @@
  * Basic types definitions
  */
 
+typedef enum {
+	UTH_STACK_HEAP,
+	UTH_STACK_MMAP,
+	UTH_STACK_EXTERNAL
+} uth_stack_alloc_t;
+
 typedef struct _uth_stack {
-  char *raddr;                /* Real address of allocated memory */
-  char *vaddr;                /* Base of stack's allocated memory */
-  int  vaddr_size;            /* Size of stack's allocated memory */
-  int  stk_size;              /* Size of usable portion of the stack */
-  char *stk_bottom;           /* Lowest address of stack's usable portion */
-  char *stk_top;              /* Highest address of stack's usable portion */
-  void *sp;                   /* Stack pointer from C's point of view */
+	char *raddr;                /* Real address of allocated memory */
+	char *vaddr;                /* Base of stack's allocated memory */
+	size_t allocation_size;			/* Allocation size */
+	int  vaddr_size;            /* Size of stack's allocated memory */
+	int  stk_size;              /* Size of usable portion of the stack */
+	char *stk_bottom;           /* Lowest address of stack's usable portion */
+	char *stk_top;              /* Highest address of stack's usable portion */
+	void *sp;                   /* Stack pointer from C's point of view */
+
+	uth_stack_alloc_t alloc_type; /* Memory allocation type */
 #ifdef __ia64__
-  void *bsp;                  /* Register stack backing store pointer */
+	void *bsp;                  /* Register stack backing store pointer */
 #endif
 } uth_stack_t;
 
 typedef struct _uth_thread {
-  void (*start)(void *arg);	/* The start function of the thread */
-  void *arg;			/* Argument of the start function */
-  void *retval;			/* Return value of the start function - Used as auxiliary space */
-  unsigned long vp_id;		/* On wich virtual processor thread runs */
-  unsigned long vp_cr;
+	void (*start)(void *arg);	/* The start function of the thread */
+	void *arg;			/* Argument of the start function */
+	void *retval;			/* Return value of the start function - Used as auxiliary space */
+	unsigned long vp_id;		/* On wich virtual processor thread runs */
+	unsigned long vp_cr;
 
-  QUEUE_NODE_FIELDS(struct _uth_thread);
+	QUEUE_NODE_FIELDS(struct _uth_thread);
 /*  struct _uth_thread *prev;*/
 /*  struct _uth_thread *next;*/
 
-  uth_stack_t *stack;		/* Info about thread's stack */
-  uth_stack_t stackinfo;
-
-
-
-
+	uth_stack_t *stack;		/* Info about thread's stack */
+	uth_stack_t stackinfo;
 
 #if defined(UTH_CTXSW_SJLJ)	            /* Thread's context */
-  jmp_buf context;
+	jmp_buf context;
 #elif defined(UTH_CTXSW_MCSC)
-  ucontext_t context;
+	ucontext_t context;
 #else
 #error "unknown context switch method"
 #endif
@@ -132,32 +137,30 @@ QUEUE_DEFINE(uth_t,queue_t);	/* queue_t for uth_t structures */
 
 /* Internal library global data */
 typedef struct uth_data {	/* padding required */
-        queue_t			reuse_uth_q1;
-        queue_t		        reuse_uth_lq1[MAX_VPS];
+	queue_t reuse_uth_q1;
+	queue_t reuse_uth_lq1[MAX_VPS];
 
-	uth_t			*_uth_this_thread[MAX_VPS][CACHE_LINE_SIZE/SIZEOF_VOID_P];	/* current thread */
+	uth_t *_uth_this_thread[MAX_VPS][CACHE_LINE_SIZE/SIZEOF_VOID_P];	/* current thread */
 
 	/* read only */
-	pthread_t 		vp_ids1[MAX_VPS][CACHE_LINE_SIZE/SIZEOF_PTHREAD_T];		/* kernel thread identifiers */
+	pthread_t vp_ids1[MAX_VPS][CACHE_LINE_SIZE/SIZEOF_PTHREAD_T];		/* kernel thread identifiers */
 
-	int			pagesize;	/* platform specific */
-	int			stacksize;	/* fixed stack size for threads */
+	int pagesize;	/* platform specific */
+	int stacksize;	/* fixed stack size for threads */
 } uth_data_t;
 
 
 typedef struct uth_stats {     /* padding required */
-        unsigned long		_stacks_created[MAX_VPS][CACHE_LINE_SIZE/SIZEOF_LONG];
-        unsigned long		_stacks_reused[MAX_VPS][CACHE_LINE_SIZE/SIZEOF_LONG];
-        unsigned long		_stacks_queued[MAX_VPS][CACHE_LINE_SIZE/SIZEOF_LONG];
+	unsigned long _stacks_created[MAX_VPS][CACHE_LINE_SIZE/SIZEOF_LONG];
+	unsigned long _stacks_reused[MAX_VPS][CACHE_LINE_SIZE/SIZEOF_LONG];
+	unsigned long _stacks_queued[MAX_VPS][CACHE_LINE_SIZE/SIZEOF_LONG];
 } uth_stats_t;
 
+extern uth_stats_t _uth_stats;
 
 /*****************************************
  * Macro definitions
  */
-
-
-extern uth_stats_t                              _uth_stats;
 
 #define _UTH_CURRENT_THREAD(_vp)		(_uth_data->_uth_this_thread[_vp][0])
 #if defined(UTH_SI_KEEP_CURRENT_THREAD)

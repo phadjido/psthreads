@@ -38,7 +38,7 @@
  */
 
 typedef _lock_t psthread_lock_t;
- 
+
 void psthread_lock_init(psthread_lock_t *spin);
 int psthread_lock_acquire(psthread_lock_t *spin);
 int psthread_lock_try_acquire(psthread_lock_t *spin);
@@ -82,8 +82,8 @@ typedef struct psthread_barrier_tag {
  * contention among the threads (adopted from OMPi).
  */
 typedef union {
-        int  value;
-        char padding[CACHE_LINE_SIZE];         
+	int  value;
+	char padding[CACHE_LINE_SIZE];         
 } ps_aligned_int;
 
 
@@ -99,14 +99,14 @@ typedef struct psthread_barrier_ex_tag {
 	struct _psthread **threads;
 
 	/* yield-based barrier */
-        ps_aligned_int *arrived;
-        int sense, nthr;
+	ps_aligned_int *arrived;
+	int sense, nthr;
 } psthread_barrier_ex_t;
 
 /*****************************************
  * Basic types definitions
  */
- 
+
 #define MAX_TLS_KEYS	16
 
 typedef struct _psthread {
@@ -117,9 +117,9 @@ typedef struct _psthread {
 
 	void (*start)(void *arg);	/* The start function of the thread */
 	void *arg;			/* Argument of the start function */
-	
+
 	psthread_lock_t lock;
-	
+
 	uth_t context;            	/* Thread's context */
 	struct _psthread *prev;	  	/* previous thread in the ready queue or zombie queue */
 	struct _psthread *next;    	/* next thread in the ready queue or zombie queue */
@@ -134,12 +134,12 @@ typedef struct _psthread {
 } psthread_t;
 
 
-#define PSTHREAD_JOINABLE       	0
-#define PSTHREAD_DETACHED       	1
+#define PSTHREAD_JOINABLE 0
+#define PSTHREAD_DETACHED 1
 
 #define PSTHREAD_ATTR_INITIALIZER	{0, NULL}
 
-typedef struct psthread_attr_tag {        
+typedef struct psthread_attr_tag {
 	int detachstate;
 	struct _psthread *parent;
 } psthread_attr_t;
@@ -152,7 +152,7 @@ typedef int psthread_key_t;
  */
 
 #ifndef MAX_VPS
-#define MAX_VPS	16
+#define MAX_VPS	64
 #endif
 extern psthread_t	*_ps_scheduler_thread[MAX_VPS];   /* Scheduler thread for this vp */
 
@@ -160,18 +160,20 @@ extern psthread_t	*_ps_scheduler_thread[MAX_VPS];   /* Scheduler thread for this
  * Thread states and flags
  */
 
-#define _PS_NEW			0
-#define _PS_RUNNING		1
-#define _PS_RUNNABLE		2
-#define _PS_ZOMBIE		3
-#define _PS_WAITING		4
-#define _PS_FREED		5
+#define _PS_NEW      0
+#define _PS_RUNNING  1
+#define _PS_RUNNABLE 2
+#define _PS_ZOMBIE   3
+#define _PS_WAITING  4
+#define _PS_FREED    5
 
 /*****************************************
  * Constants
  */
 
 #define _PS_DEFAULT_STACK_SIZE (4*1024*1024)
+
+#define _PS_DESC_PERSISTENT 0xFABE
 
 
 #endif /* !__PS_COMMON_H__ */

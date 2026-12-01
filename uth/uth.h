@@ -23,7 +23,7 @@
 /*! \file uth.h
     \brief UthLib application programming interface
  */
- 
+
 #ifndef __UTH_H__
 #define __UTH_H__
 

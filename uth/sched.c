@@ -44,6 +44,7 @@
 #include <stdio.h>
 #include <errno.h>
 #include <stdint.h>
+#include <limits.h>
 #if !defined(WIN32_MSVC) && !defined(MINGW)
 #include <unistd.h>
 #include <fcntl.h>
@@ -235,18 +236,16 @@ void print_uth_data ()
 /* General library initialization */
 static int initialized = 0;
 
-int uth_init(long stacksize)
+int uth_init(int stacksize)
 {
 	int i;
 
 	if (initialized)
 		return 0;
- 
+
 	_uth_data_init();
 	if ((unsigned long) _uth_data & (CACHE_LINE_SIZE-1)) {
-/*		fprintf (stderr, "WARNING: uth_data structure not cacheline-aligned (0x%lx)\n",
-				(unsigned long) _uth_data);
-*/
+		/* fprintf (stderr, "WARNING: uth_data structure not cacheline-aligned (0x%lx)\n", (unsigned long) _uth_data); */
 	}
 #if 0
 	print_uth_data();
@@ -257,10 +256,29 @@ int uth_init(long stacksize)
 	}
 
 	_UTH_PAGE_SIZE = sysconf(_SC_PAGESIZE);
+#if 0
 	if (stacksize == 0)
 		_UTH_STACK_SIZE = UTH_DEFAULT_STACK_SIZE;
 	else
 		_UTH_STACK_SIZE = stacksize;
+#else
+	size_t size = stacksize == 0
+					? UTH_DEFAULT_STACK_SIZE
+					: (size_t)stacksize;
+
+	size_t page = (size_t)_UTH_PAGE_SIZE;
+	size = ((size + page - 1) / page) * page;
+
+	if (size > INT_MAX)
+		return EINVAL;
+
+#if defined(UTH_SI_SB)
+	if ((size & (size - 1)) != 0)
+		return EINVAL;
+#endif
+
+	_UTH_STACK_SIZE = (int)size;
+#endif
 
 	memset(&_uth_stats, 0, sizeof(uth_stats_t));
 
@@ -607,7 +625,7 @@ void uth_reinit(uth_t *thread, void (*start)(void *arg), void *arg)
 #endif
 }
 
-void uth_restart(uth_t *thread)	
+void uth_restart(uth_t *thread)
 {
 #ifndef __ia64__
 	_UTH_INIT_CONTEXT(thread, thread->stack->sp, _uth_main);
@@ -619,6 +637,17 @@ void uth_restart(uth_t *thread)
 /* Delete (or recycle) thread */
 void uth_delete(uth_t *thread)
 {
+	if (thread == NULL)
+		return;
+
+	if (thread->stack == NULL)
+		return;
+
+	if (thread->stack->alloc_type == UTH_STACK_EXTERNAL) {
+		/*_uth_stack_free(thread->stack);*/	/* peh: not sure about this */
+		return;
+	}
+
 #if defined(UTH_REUSE)
 	_uth_put_reused_thread(thread);
 #else
@@ -626,8 +655,9 @@ void uth_delete(uth_t *thread)
 #endif
 }
 
-/* 
- * Context switch: from old (i.e. current) to next. 
+
+/*
+ * Context switch: from old (i.e. current) to next.
  * If old == NULL, switch to next without saving the
  * execution state of the old thread
  */
