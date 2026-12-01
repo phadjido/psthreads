@@ -113,7 +113,7 @@ build_triplet = @build@
 host_triplet = @host@
 check_PROGRAMS = uth_creation$(EXEEXT) uth_ctxsw$(EXEEXT) \
 	uth_test$(EXEEXT) uth_create_sp$(EXEEXT)
-TESTS = uth_ctxsw$(EXEEXT) uth_test$(EXEEXT) uth_create_sp$(EXEEXT)
+TESTS = uth_test$(EXEEXT) uth_create_sp$(EXEEXT)
 subdir = uth_tests
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/configure.ac
@@ -831,13 +831,6 @@ recheck: all $(check_PROGRAMS)
 	        am__force_recheck=am--force-recheck \
 	        TEST_LOGS="$$log_list"; \
 	exit $$?
-uth_ctxsw.log: uth_ctxsw$(EXEEXT)
-	@p='uth_ctxsw$(EXEEXT)'; \
-	b='uth_ctxsw'; \
-	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
-	--log-file $$b.log --trs-file $$b.trs \
-	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
-	"$$tst" $(AM_TESTS_FD_REDIRECT)
 uth_test.log: uth_test$(EXEEXT)
 	@p='uth_test$(EXEEXT)'; \
 	b='uth_test'; \
@@ -1071,6 +1064,12 @@ uninstall-am:
 
 .PRECIOUS: Makefile
 
+
+bench: uth_creation uth_ctxsw
+	./uth_creation
+	./uth_ctxsw
+
+.PHONY: bench
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

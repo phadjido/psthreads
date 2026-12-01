@@ -114,7 +114,7 @@ host_triplet = @host@
 check_PROGRAMS = ps_block$(EXEEXT) ps_condvar$(EXEEXT) \
 	ps_test$(EXEEXT) ps_bench$(EXEEXT) ps_barr$(EXEEXT) \
 	ps_self$(EXEEXT) ps_wf$(EXEEXT) ps_bunch$(EXEEXT)
-TESTS = ps_test$(EXEEXT) ps_self$(EXEEXT)
+TESTS = ps_test$(EXEEXT)
 subdir = psthread_tests
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/configure.ac
@@ -882,13 +882,6 @@ ps_test.log: ps_test$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
-ps_self.log: ps_self$(EXEEXT)
-	@p='ps_self$(EXEEXT)'; \
-	b='ps_self'; \
-	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
-	--log-file $$b.log --trs-file $$b.trs \
-	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
-	"$$tst" $(AM_TESTS_FD_REDIRECT)
 .test.log:
 	@p='$<'; \
 	$(am__set_b); \
@@ -1116,6 +1109,13 @@ uninstall-am:
 
 .PRECIOUS: Makefile
 
+
+bench: ps_self ps_bench ps_bunch
+	./ps_self
+	./ps_bench
+	./ps_bunch
+
+.PHONY: bench
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

@@ -50,4 +50,11 @@ ps_wf_LDADD = $(LIBS)
 ps_bunch_SOURCES = ps_bunch.c
 ps_bunch_LDADD = $(LIBS)
 
-TESTS = ps_test ps_self
+TESTS = ps_test
+
+bench: ps_self ps_bench ps_bunch
+	./ps_self
+	./ps_bench
+	./ps_bunch
+
+.PHONY: bench

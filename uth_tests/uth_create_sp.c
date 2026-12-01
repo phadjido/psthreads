@@ -64,7 +64,7 @@ int main (int argc, char * argv [])
 	unsigned long i;
 	double time1, time2;
 	double elapsed;
-	char *sp;
+	void *sp;
 	int size;
 
 	printf ("Executing in nth_main \n");
@@ -77,9 +77,9 @@ int main (int argc, char * argv [])
 	printf("size = %d\n", size);
 	for (i = 1; i < THREADS; i++)
 	{
-		posix_memalign(&sp, size, size);
+		posix_memalign(&sp, size, size); // ignore returned value
 		printf("stack: %p\n", sp);
-		uth[i] = uth_create_sp(func, (void *)i, size, sp);
+		uth[i] = uth_create_sp(func, (void *)i, size, sp); // assume everythin works well
 	}
 
 #if 1

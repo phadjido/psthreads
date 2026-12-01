@@ -39,6 +39,7 @@
 #include <sys/types.h>
 #include <errno.h>
 #include <pthread.h>
+#include <sched.h>
 
 #if defined(POSIX_MUTEX_LOCK) || defined(POSIX_MUTEX_TRYLOCK)
 typedef pthread_mutex_t _lock_t;
@@ -63,7 +64,7 @@ static int _lock_acquire(_lock_t * lock)
 	noop();
 #endif
 }
-	return 0;
+	return rc;
 }
 #endif
 
