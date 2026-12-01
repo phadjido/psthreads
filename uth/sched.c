@@ -239,46 +239,54 @@ static int initialized = 0;
 int uth_init(int stacksize)
 {
 	int i;
+	long page_size;
+	size_t size, page;
 
 	if (initialized)
 		return 0;
 
-	_uth_data_init();
-	if ((unsigned long) _uth_data & (CACHE_LINE_SIZE-1)) {
-		/* fprintf (stderr, "WARNING: uth_data structure not cacheline-aligned (0x%lx)\n", (unsigned long) _uth_data); */
-	}
-#if 0
-	print_uth_data();
-#endif
-	_uth_queue_init(&reuse_uth_q);
-	for (i = 0; i < MAX_VPS; i++) {
-		_uth_queue_init(&reuse_uth_lq[i]);
-	}
+	if (stacksize < 0)
+		return EINVAL;
 
-	_UTH_PAGE_SIZE = sysconf(_SC_PAGESIZE);
-#if 0
-	if (stacksize == 0)
-		_UTH_STACK_SIZE = UTH_DEFAULT_STACK_SIZE;
-	else
-		_UTH_STACK_SIZE = stacksize;
-#else
-	size_t size = stacksize == 0
-					? UTH_DEFAULT_STACK_SIZE
-					: (size_t)stacksize;
+	page_size = sysconf(_SC_PAGESIZE);
 
-	size_t page = (size_t)_UTH_PAGE_SIZE;
+	if (page_size <= 0 || page_size > INT_MAX)
+		return EINVAL;
+
+	page = (size_t)page_size;
+
+	size = stacksize == 0 ? UTH_DEFAULT_STACK_SIZE : (size_t)stacksize;
 	size = ((size + page - 1) / page) * page;
 
 	if (size > INT_MAX)
 		return EINVAL;
 
-#if defined(UTH_SI_SB)
-	if ((size & (size - 1)) != 0)
+	/* Conservative minimum stack allocation. */
+	if (size < 8 * 1024)
 		return EINVAL;
+
+#if defined(UTH_SI_SB)
+    if ((size & (size - 1)) != 0)
+        return EINVAL;
 #endif
 
-	_UTH_STACK_SIZE = (int)size;
+	_uth_data_init();
+	if ((unsigned long) _uth_data & (CACHE_LINE_SIZE-1)) {
+		/* fprintf (stderr, "WARNING: uth_data structure not cacheline-aligned (0x%lx)\n", (unsigned long) _uth_data); */
+	}
+
+#if 0
+	print_uth_data();
 #endif
+
+	_UTH_PAGE_SIZE = (int)page_size;
+	_UTH_STACK_SIZE = (int)size;
+
+
+	_uth_queue_init(&reuse_uth_q);
+	for (i = 0; i < MAX_VPS; i++) {
+		_uth_queue_init(&reuse_uth_lq[i]);
+	}
 
 	memset(&_uth_stats, 0, sizeof(uth_stats_t));
 
@@ -518,6 +526,11 @@ uth_t *uth_create(void (*start)(void *arg), void *arg)
 }
 
 
+/*
+ * Create a thread using externally allocated stack memory.
+ * Upon successful creation, ownership of the supplied memory is transferred to UthLib.
+ * The memory must be compatible with free().
+ */
 uth_t *uth_create_sp(void (*start)(void *arg), void *arg, int stacksize, char *vaddr)
 {
 	uth_t *thread;
@@ -644,7 +657,7 @@ void uth_delete(uth_t *thread)
 		return;
 
 	if (thread->stack->alloc_type == UTH_STACK_EXTERNAL) {
-		/*_uth_stack_free(thread->stack);*/	/* peh: not sure about this */
+		_uth_stack_free(thread->stack);	/* peh: not sure about this */
 		return;
 	}
 

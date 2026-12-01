@@ -125,37 +125,6 @@ uth_stack_t *_uth_stack_new(uth_stack_t *ts, int stack_size)
 }
 
 
-
-uth_stack_t *_uth_stack_new_old(uth_stack_t *stackinfo, int stack_size)
-{
-	uth_stack_t *ts = stackinfo;
-	void *raddr = NULL;
-
-	ts->vaddr_size = stack_size + 2*REDZONE;
-	ts->vaddr = _uth_new_stk_segment(ts->vaddr_size /*+ _ST_PAGE_SIZE*/, &raddr);
-	ts->raddr = raddr;
-
-	if (!ts->vaddr) {
-		printf("_uth_new_stk_segment returned NULL!\n");
-		return NULL;
-	}
-	ts->stk_size = stack_size;
-	ts->stk_bottom = ts->vaddr + REDZONE;
-#if defined(ALLOCATE_DOUBLE_STACK_SIZE)
-	ts->stk_bottom = (char *) (((((unsigned long)ts->stk_bottom) + (long)stack_size - 1) / (long)stack_size) * (long)stack_size);
-#endif
-	ts->stk_top = ts->stk_bottom + stack_size;
-
-/*
-#ifdef DEBUG
-	mprotect(ts->vaddr, REDZONE, PROT_NONE);
-	mprotect(ts->stk_top, REDZONE, PROT_NONE);
-#endif
-*/
-	return ts;
-}
-
-
 uth_stack_t *_uth_stack_new_sp(uth_stack_t *ts, int stack_size, char *vaddr)
 {
 	if (vaddr == NULL || stack_size <= 0)
@@ -178,32 +147,6 @@ uth_stack_t *_uth_stack_new_sp(uth_stack_t *ts, int stack_size, char *vaddr)
 	return ts;
 }
 
-
-uth_stack_t *_uth_stack_new_sp_old(uth_stack_t *stackinfo, int stack_size, char *vaddr)
-{
-	uth_stack_t *ts = stackinfo;
-
-	ts->vaddr_size = stack_size + 2*REDZONE;
-	ts->vaddr = ts->raddr = vaddr;
-	if (!ts->vaddr) {
-		printf("_uth_new_stk_segment returned NULL!\n");
-		return NULL;
-	}
-	ts->stk_size = stack_size;
-	ts->stk_bottom = ts->vaddr + REDZONE;
-#if defined(ALLOCATE_DOUBLE_STACK_SIZE)
-	ts->stk_bottom = (char *) (((((unsigned long)ts->stk_bottom) + (long)stack_size - 1) / (long)stack_size) * (long)stack_size);
-#endif
-	ts->stk_top = ts->stk_bottom + stack_size;
-
-/*
-#ifdef DEBUG
-	mprotect(ts->vaddr, REDZONE, PROT_NONE);
-	mprotect(ts->stk_top, REDZONE, PROT_NONE);
-#endif
-*/
-	return ts;
-}
 
 /*
  * Free the stack of a finished thread
@@ -228,18 +171,6 @@ void _uth_stack_free(uth_stack_t *ts)
 	}
 }
 
-
-void _uth_stack_free_old(uth_stack_t *ts)
-{
-	if (!ts)
-		return;
-
-#if defined(UTH_MALLOC_STACK)
-	free(ts->raddr);
-#else
-	(void) munmap(ts->raddr, ts->vaddr_size);
-#endif
-}
 
 /*
  * Allocate memory for a new stack

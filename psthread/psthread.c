@@ -745,7 +745,7 @@ void psthread_stats()
  * Initializes the library structures, creates virtual processors and
  * scheduler threads.
  */
-int psthread_init(int vps, int stacksize)
+int psthread_init(int vps, unsigned long stacksize)
 {
 	psthread_t *thread;
 	long i = 0;
@@ -754,7 +754,7 @@ int psthread_init(int vps, int stacksize)
 	psthread_attr_t ps_attr = PSTHREAD_ATTR_INITIALIZER;
 	uth_t me;
 
-	printf("psthread_init(%d, %d) called [%s]\n", vps, stacksize, PWD);
+	printf("psthread_init(%d, %ld) called [%s]\n", vps, stacksize, PWD);
 
 	if (stacksize > INT_MAX)
 		return EINVAL;
@@ -777,6 +777,13 @@ int psthread_init(int vps, int stacksize)
 
 	if (vps < 1 || vps > MAX_VPS)
 		return EINVAL;
+
+
+	int rc = uth_init((int)stacksize);
+
+	if (rc != 0)
+		return rc;
+
 
 	_ps_gdata = (struct _ps_global_data *) _ort_calloc_aligned(sizeof(struct _ps_global_data), NULL);
 	_ps_nvps = vps;
@@ -837,7 +844,6 @@ int psthread_init(int vps, int stacksize)
 	}
 
 
-	uth_init(_ps_stacksize);	/* Initialize uthlib */
 	_ps_stacksize = uth_get_stacksize();
 	me = uth_vp_init(0,0);	/* Initialize the first virtual processor (Posix Thread) */
 	_ps_vpid[0] = pthread_self();
