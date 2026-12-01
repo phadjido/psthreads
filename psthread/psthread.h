@@ -193,8 +193,10 @@ void psthread_stats(void);
 
 int psthread_get_tsize(void);
 char *psthread_alloc_desc(int n);
+int psthread_free_desc(char *base, int n);
 void psthread_set_fabe(psthread_t t); // void psthread_desc_init(psthread_t t);
 
+pthread_t psthread_vpid(int vp);
 
 #ifdef __cplusplus
 }

@@ -262,7 +262,7 @@ int uth_init(int stacksize)
 		return EINVAL;
 
 	/* Conservative minimum stack allocation. */
-	if (size < 8 * 1024)
+	if (size < 128 * 1024)
 		return EINVAL;
 
 #if defined(UTH_SI_SB)
@@ -317,31 +317,21 @@ uth_t *uth_vp_init(int vpid, void *arg)
 	uth_t *thread;
 	int i;
 
-	if (!initialized) {
-		_uth_data_init();
-		_uth_queue_init(&reuse_uth_q);
-		for (i = 0; i < MAX_VPS; i++) {
-			_uth_queue_init(&reuse_uth_lq[i]);
-		}
-		_UTH_PAGE_SIZE = sysconf(_SC_PAGESIZE);
-		_UTH_STACK_SIZE = UTH_DEFAULT_STACK_SIZE;
+	if (!initialized)
+		return NULL;
 
-		memset(&_uth_stats, 0, sizeof(uth_stats_t));
-
-		initialized = 1;
-	}
+	if (vpid < 0 || vpid >= MAX_VPS)
+		return NULL;
 
 	pthread_mutex_lock(&_uth_mutex);
 	if (vpid > _uth_max_vp) _uth_max_vp = vpid;
 	pthread_mutex_unlock(&_uth_mutex);
 
-
 	vp_ids[vpid][0] = pthread_self();	/* store my pthread_t - used for self identification */
-
 
 	thread = (uth_t *) calloc(1, sizeof(uth_t));	/* associate a user level thread with this Posix Thread */
 	if (!thread)
-		return (void *)-1;
+		return NULL;
 
 	thread->vp_id = vpid;
 	thread->arg = NULL;
@@ -350,12 +340,6 @@ uth_t *uth_vp_init(int vpid, void *arg)
 #if defined(UTH_SI_TSD)
 	pthread_setspecific(_uth_curr_key, thread);
 #endif
-
-
-
-
-
-
 
 
 	_UTH_SET_CURRENT_THREAD(vpid, thread);
@@ -944,10 +928,15 @@ void uth_vp_sleep(int ms)
 	Sleep(ms);
 #else
 	struct timespec ts;
+	ts.tv_sec = ms / 1000;
+	ts.tv_nsec = (ms % 1000) * 1000000L;
 
-	ts.tv_sec = ms/1000;
-	ts.tv_nsec = (ms%1000)*1E6;
-	nanosleep(&ts,NULL);
+	while (nanosleep(&ts, &ts) == -1) {
+		if (errno != EINTR) {
+			perror("nanosleep");
+			return;
+		}
+	}
 #endif
 }
 

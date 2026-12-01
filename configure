@@ -757,7 +757,7 @@ enable_debug
 enable_handoff
 enable_lockfree
 enable_stackalign64
-enable_stackalloc
+enable_mmap
 with_si
 enable_keepcurrent
 with_recycling
@@ -1421,8 +1421,7 @@ Optional Features:
   --enable-lockfree       enable lockfree lifo queues (default: disabled)
   --enable-stackalign64   enable 64-byte stack alignment (default:page
                           alignment)
-  --enable-mmap           enable mmap-based memory stack allocation
-                          (default:malloc-based)
+  --enable-mmap           enable mmap-based stack allocation
   --enable-keepcurrent    keep track of current thread
   --enable-stealing       enable thread stealing for psthreads
                           (default:disabled)
@@ -6818,26 +6817,31 @@ fi
 #==============================================================================
 # Use mmap for memory stack allocation
 #==============================================================================
-stack_alloc="alloc"
-# Check whether --enable-stackalloc was given.
-if test ${enable_stackalloc+y}
+# Check whether --enable-mmap was given.
+if test ${enable_mmap+y}
 then :
-  enableval=$enable_stackalloc; if eval "test x$enable_stackalloc = xyes"; then
-		stack_alloc="mmap"
-	else
-		stack_alloc="alloc"
-	fi
+  enableval=$enable_mmap; enable_mmap=$enableval
 else case e in #(
-  e) stack_alloc="alloc" ;;
+  e) enable_mmap=no ;;
 esac
 fi
 
 
-if test ".$stack_alloc" = ".alloc"; then
+case "$enable_mmap" in
+    yes)
+        ;;
+    no)
 
 printf '%s\n' "#define UTH_MALLOC_STACK /**/" >>confdefs.h
 
-fi
+        ;;
+    *)
+        { { printf '%s\n' "$as_me:${as_lineno-$LINENO}: error: in '$ac_pwd':" >&5
+printf '%s\n' "$as_me: error: in '$ac_pwd':" >&2;}
+as_fn_error $? "invalid mmap option
+See 'config.log' for more details" "$LINENO" 5; }
+        ;;
+esac
 
 #==============================================================================
 # Define self-identification method

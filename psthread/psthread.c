@@ -267,7 +267,7 @@ static inline psthread_t *stealing(int vp)
 static inline void _ps_recycle(psthread_t *thread, int context)
 {
 	int vp = thread->vpid;
-	int persistent = (thread->staticmem == 0xFABE);
+	int persistent = (thread->staticmem == _PS_DESC_PERSISTENT);
 
 	if (context && thread->context != NULL)
 		uth_delete(thread->context);
@@ -422,7 +422,7 @@ static inline psthread_t *_ps_vp_schedule_stage2(long vp)
 #endif
 
 //#undef PS_YIELDVP
-#define PS_YIELDVP_EXP	
+#define PS_YIELDVP_EXP
 
 static inline void _ps_vp_schedule(long vp, int *idlecnt)
 {
@@ -440,7 +440,7 @@ static inline void _ps_vp_schedule(long vp, int *idlecnt)
 		thread->state = _PS_RUNNING;
 #if defined(PS_YIELDVP)
 		{
-			int j; // ,brk; 
+			int j; // ,brk;
 			for (j = 0/*, brk = 0*/; j < idlecnt_1; j++) {
 //* abc */				if (_ps_local_ready_queue[vp].q.head != NULL) { /*brk = 1;*/ break;}
 				sched_yield();
@@ -472,12 +472,17 @@ static inline void _ps_vp_schedule(long vp, int *idlecnt)
 	thread->vpid = vp;
 	if (thread->context == NULL) {
 		thread->context = uth_create(_ps_thread_main, thread);
+
+		if (thread->context == NULL) {
+			fprintf(stderr, "[PSTHREADS] cannot allocate thread context\n");
+			abort();
+		}
 	}
 
 	uth_switchto_ex(vp, _ps_scheduler_thread(vp)->context, thread->context);
 }
 
-/* 
+/*
  * Voluntarily release your virtual processor
  */
 void psthread_yield()
@@ -596,7 +601,12 @@ static void *_ps_init_vp(void *arg)
 	psthread_attr_t ps_attr = PSTHREAD_ATTR_INITIALIZER;
 	uth_t me;
 
-	me = uth_vp_init(vp,0);
+	me = uth_vp_init(vp, NULL);
+	if (me == NULL) {
+		fprintf(stderr, "[PSTHREADS] VP %ld initialization failed\n", vp);
+		abort();
+	}
+
 	_ps_vpid[vp] = pthread_self();
   _bind_cpu(vp);
 
@@ -754,7 +764,7 @@ int psthread_init(int vps, unsigned long stacksize)
 	psthread_attr_t ps_attr = PSTHREAD_ATTR_INITIALIZER;
 	uth_t me;
 
-	printf("psthread_init(%d, %ld) called [%s]\n", vps, stacksize, PWD);
+	printf("psthread_init(%d, %lu) called [%s]\n", vps, stacksize, PWD);
 
 	if (stacksize > INT_MAX)
 		return EINVAL;
@@ -846,6 +856,9 @@ int psthread_init(int vps, unsigned long stacksize)
 
 	_ps_stacksize = uth_get_stacksize();
 	me = uth_vp_init(0,0);	/* Initialize the first virtual processor (Posix Thread) */
+	if (me == NULL)
+		return EAGAIN;
+
 	_ps_vpid[0] = pthread_self();
 	_bind_cpu(0);
 
@@ -946,7 +959,7 @@ static inline void _psthread_exit(psthread_t *me)
 	int vp = me->vpid;
 	int res;
 
-//	if (me->staticmem == 0xFABE) _lock_acquire(&me->lock);
+//	if (me->staticmem == _PS_DESC_PERSISTENT) _lock_acquire(&me->lock);
 
 	_lock_acquire(&me->lock);	// proposed by my friend
 	me->state = _PS_ZOMBIE;
@@ -1121,7 +1134,7 @@ int psthread_get_tsize()
 
 void psthread_set_fabe(psthread_t *t)
 {
-	t->staticmem = 0xFABE;
+	t->staticmem = _PS_DESC_PERSISTENT;
 	t->state = _PS_FREED;
 	_lock_init(&t->lock);
 }
@@ -1140,7 +1153,7 @@ char *psthread_alloc_desc(int n)
 		return NULL;
 
 	for (i = 0; i < n; i++) {
-		t[i].staticmem = 0xFABE;
+		t[i].staticmem = _PS_DESC_PERSISTENT;
 		t[i].state = _PS_FREED;
 		_lock_init(&t[i].lock);
 	}
@@ -1161,7 +1174,7 @@ int psthread_free_desc(char *base, int n)
 		_lock_acquire(&threads[i].lock);
 
 		available =
-			threads[i].staticmem == 0xFABE &&
+			threads[i].staticmem == _PS_DESC_PERSISTENT &&
 			threads[i].state == _PS_FREED;
 
 		_lock_release(&threads[i].lock);
@@ -1194,7 +1207,7 @@ int psthread_create_ex(psthread_t **t, psthread_attr_t *attr, void (*start)(void
 
 	if (*t != NULL) {
 		thread = *t;
-		if (thread->staticmem == 0xFABE) {
+		if (thread->staticmem == _PS_DESC_PERSISTENT) {
 			unsigned long x = 1;
 			/* one solution: pure lock - unlock */
 			/* second solution: check thread state */
@@ -1239,7 +1252,7 @@ label100:
 	thread->prev = thread->next = NULL;
 	thread->nchildren = 0;
 	thread->cleanup = NULL;
-	thread->staticmem = 0xFABE;
+	thread->staticmem = _PS_DESC_PERSISTENT;
 	memset(thread->tls, 0, MAX_TLS_KEYS*sizeof(void *));	//???
 //label100:
 	/* Initialize thread */

@@ -714,19 +714,23 @@ fi
 #==============================================================================
 # Use mmap for memory stack allocation
 #==============================================================================
-stack_alloc="alloc"
-AC_ARG_ENABLE(stackalloc,
-	AS_HELP_STRING([--enable-mmap], [enable mmap-based memory stack allocation (default:malloc-based)]),
-	if eval "test x$enable_stackalloc = xyes"; then
-		stack_alloc="mmap"
-	else
-		stack_alloc="alloc"
-	fi,
-	stack_alloc="alloc")
+AC_ARG_ENABLE([mmap],
+    [AS_HELP_STRING([--enable-mmap],
+        [enable mmap-based stack allocation])],
+    [enable_mmap=$enableval],
+    [enable_mmap=no])
 
-if test ".$stack_alloc" = ".alloc"; then
-	AC_DEFINE(UTH_MALLOC_STACK,,[malloc-based memory stack allocation])
-fi
+case "$enable_mmap" in
+    yes)
+        ;;
+    no)
+        AC_DEFINE([UTH_MALLOC_STACK], [],
+            [malloc-based memory stack allocation])
+        ;;
+    *)
+        AC_MSG_FAILURE([invalid mmap option])
+        ;;
+esac
 
 #==============================================================================
 # Define self-identification method

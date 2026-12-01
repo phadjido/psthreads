@@ -60,9 +60,9 @@ unsigned long uth_vp_self(void);
 extern void uth_stats(void);
 extern void uth_info(void);
 
-extern void uth_self_identification_method();
-extern int uth_get_stacksize();
-extern int uth_get_vpid_tsd();
+extern void uth_self_identification_method(void);
+extern int uth_get_stacksize(void);
+extern int uth_get_vpid_tsd(void);
 
 
 #ifdef __cplusplus
