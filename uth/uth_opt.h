@@ -30,13 +30,17 @@
 
 /* Maximum kernel threads (virtual processors) supported */
 #ifndef MAX_VPS
-#define MAX_VPS	16
+#define MAX_VPS	64
 #endif
 
 /* Stack */
 #ifndef UTH_DEFAULT_STACK_SIZE
-//#define UTH_DEFAULT_STACK_SIZE (4*1024*1024)		/* 4MB */
-#define UTH_DEFAULT_STACK_SIZE (128*1024)		/* 64KB */
+//#define UTH_DEFAULT_STACK_SIZE (4 * 1024 * 1024)		/* 4MB */
+#define UTH_DEFAULT_STACK_SIZE (128 * 1024)		/* 64KB */
+#endif
+
+#ifndef UTH_MIN_STACK_SIZE
+#define UTH_MIN_STACK_SIZE (128 * 1024)
 #endif
 
 //#define UTH_STATS		/* defined in config.h */

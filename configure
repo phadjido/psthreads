@@ -6593,7 +6593,6 @@ then :
 fi
 
 
-
 if test ".$syncopt" = "."; then
 	{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: posix synchronization method not defined - using default (mutex_try)" >&5
 printf '%s\n' "$as_me: posix synchronization method not defined - using default (mutex_try)" >&6;}

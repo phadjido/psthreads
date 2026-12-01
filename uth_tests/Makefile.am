@@ -38,3 +38,4 @@ uth_test_LDADD = $(LIBS)
 uth_create_sp_SOURCES = uth_create_sp.c
 uth_create_sp_LDADD = $(LIBS)
 
+TESTS = uth_ctxsw uth_test uth_create_sp

@@ -262,7 +262,7 @@ int uth_init(int stacksize)
 		return EINVAL;
 
 	/* Conservative minimum stack allocation. */
-	if (size < 128 * 1024)
+	if (size < UTH_MIN_STACK_SIZE)
 		return EINVAL;
 
 #if defined(UTH_SI_SB)
@@ -525,6 +525,13 @@ uth_t *uth_create_sp(void (*start)(void *arg), void *arg, int stacksize, char *v
 #ifdef __ia64__
 	char *bsp;
 #endif
+
+	if (start == NULL || vaddr == NULL || stacksize < UTH_MIN_STACK_SIZE)
+		return NULL;
+
+	//if ((uintptr_t)vaddr % _Alignof(uth_t) != 0 || (size_t)stacksize % _Alignof(uth_t) != 0)
+	//	return NULL;
+
 	stk_size = stacksize;
 	/* Thread/stack allocation and initialization */
 
@@ -595,12 +602,6 @@ uth_t *uth_create_sp(void (*start)(void *arg), void *arg, int stacksize, char *v
 	thread->arg = arg;
 
 	thread->retval = (void *)0xDEAD;
-
-
-
-
-
-
 
 #ifndef __ia64__
 	_UTH_INIT_CONTEXT(thread, stack->sp, _uth_main);

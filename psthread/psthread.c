@@ -133,8 +133,7 @@ void psthread_lock_init(psthread_lock_t *spin)
 
 int psthread_lock_acquire(psthread_lock_t *spin)
 {
-	_lock_acquire(spin);
-	return 0;
+	return _lock_acquire(spin);
 }
 
 int psthread_lock_try_acquire(psthread_lock_t *spin)
@@ -144,8 +143,7 @@ int psthread_lock_try_acquire(psthread_lock_t *spin)
 
 int psthread_lock_release(psthread_lock_t *spin)
 {
-	_lock_release(spin);
-	return 0;
+	return _lock_release(spin);
 }
 
 void psthread_lock_destroy(psthread_lock_t *spin)
@@ -1067,6 +1065,13 @@ int psthread_create(psthread_t **t, psthread_attr_t *attr, void (*start)(void *a
 		me = attr->parent;
 	}
 
+	/* Friend: "if the supplied parent is executing on another VP, you access another VP's private reuse queue without locking." */
+	int vp = uth_get_vpid_tsd();
+	if (vp != me->vpid) {
+		fprintf(stderr, "PSTHREADS: vp != me->vpid in psthread_create\n");
+		abort();
+	}
+
 #if defined(UTH_REUSE)
 #if defined(UTH_LOCAL_REUSE)
 	_dequeue_bare(&_ps_lreuse_queue[me->vpid], &thread);
@@ -1089,7 +1094,6 @@ int psthread_create(psthread_t **t, psthread_attr_t *attr, void (*start)(void *a
 	/* Initialize thread */
 	thread->start = start;
 	thread->arg = arg;
-	//_lock_init(&thread->lock);
 	thread->prev = thread->next = NULL;
 	thread->vpid = -1;
 	thread->nchildren = 0;

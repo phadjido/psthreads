@@ -55,7 +55,8 @@ typedef pthread_mutex_t _lock_t;
 static void noop(){}
 static int _lock_acquire(_lock_t * lock)
 {
-	while (pthread_mutex_trylock(lock) == EBUSY) { 
+	int rc;
+	while ((rc = pthread_mutex_trylock(lock)) == EBUSY) {
 #if 1
 	sched_yield();
 #else
@@ -81,18 +82,18 @@ typedef pthread_spinlock_t _lock_t;
 #elif defined(POSIX_SPIN_TRYLOCK)	/* from ompi */
 static int _lock_acquire(_lock_t * lock)
 {
-    volatile int count, delay, dummy;
-    for (delay = 0; (pthread_spin_trylock(lock) == EBUSY); )
-    {
-      for (count = dummy = 0; count < delay; count++ )
-        dummy += count;      /* To avoid compiler optimizations */
-      if (delay == 0)              
-        delay = 1;                            
-      else
-        if (delay < 10000)     /* Don't delay too much */
-          delay = delay << 1;               
-    }
-    return 0;
+	volatile int count, delay, dummy;
+	for (delay = 0; (pthread_spin_trylock(lock) == EBUSY); )
+	{
+		for (count = dummy = 0; count < delay; count++ )
+			dummy += count;      /* To avoid compiler optimizations */
+		if (delay == 0)
+			delay = 1; 
+		else
+			if (delay < 10000)     /* Don't delay too much */
+				delay = delay << 1;
+	}
+	return 0;
 }
 #endif
 

@@ -574,7 +574,6 @@ AC_ARG_WITH(sync,
 	]
 )
 
-
 if test ".$syncopt" = "."; then
 	AC_MSG_NOTICE([posix synchronization method not defined - using default (mutex_try)])
 	syncopt=mutex_try
