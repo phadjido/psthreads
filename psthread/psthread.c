@@ -965,9 +965,16 @@ static inline void _psthread_exit(psthread_t *me)
 	/* If I am joinable */
 	if (me->detachstate == PSTHREAD_JOINABLE) {
 		_lock_acquire(&me->parent->lock);
-		res =  (--me->parent->nchildren == 0) && (me->parent->state == _PS_WAITING);
+		res =  (--me->parent->nchildren == 0) && (me->parent->state == _PS_WAITING_ALL);
 		_lock_release(&me->parent->lock);
 		/* If my parent waits and I am its last child, make it runnable */
+
+		/*
+		 * Notify the parent before recycling to minimize the latency
+		 * of parent resumption. Explicit descriptor reuse is synchronized
+		 * separately in psthread_create_ex().
+		 */
+
 		if (res) {
 			me->parent->state = _PS_RUNNABLE;
 			//_ps_enqueue_thread(vp) = me->parent;
@@ -1218,6 +1225,20 @@ int psthread_create_ex(psthread_t **t, psthread_attr_t *attr, void (*start)(void
 			unsigned long x = 1;
 			/* one solution: pure lock - unlock */
 			/* second solution: check thread state */
+
+			/*
+			 * Parent notification precedes descriptor recycling, allowing
+			 * the parent to resume as soon as its children have completed
+			 * their computation.
+			 *
+			 * When the parent and child execute on different VPs, the
+			 * parent may return from psthread_waitall() before the child's
+			 * descriptor has been recycled.
+			 *
+			 * Before reusing the descriptor, we must therefore wait until
+			 * it reaches the _PS_FREED state.
+			 */
+
 			_lock_acquire(&thread->lock);
 			while (thread->state != _PS_FREED) {
 				_lock_release(&thread->lock);
@@ -1289,7 +1310,12 @@ label100:
 
 
 /*
- * Parent thread waits for all its children to terminate
+ * Parent thread waits for all its joinable children to terminate.
+ *
+ * Completion of computation does not necessarily imply completion
+ * of descriptor recycling, which may still be in progress on
+ * another virtual processor. Synchronization with recycling
+ * is performed upon explicit descriptor reuse.
  */
 int psthread_waitall()
 {
@@ -1301,7 +1327,7 @@ int psthread_waitall()
 		_lock_release(&me->lock);
 		return 1;
 	}
-	me->state = _PS_WAITING;
+	me->state = _PS_WAITING_ALL;
 	_ps_unlock_thread(vp) = me;
 	uth_switchto_ex(vp, me->context, _ps_scheduler_thread(vp)->context);
 #if defined(PS_P2P_HANDOFF)

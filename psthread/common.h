@@ -160,12 +160,13 @@ extern psthread_t	*_ps_scheduler_thread[MAX_VPS];   /* Scheduler thread for this
  * Thread states and flags
  */
 
-#define _PS_NEW      0
-#define _PS_RUNNING  1
-#define _PS_RUNNABLE 2
-#define _PS_ZOMBIE   3
-#define _PS_WAITING  4
-#define _PS_FREED    5
+#define _PS_NEW         0
+#define _PS_RUNNING     1
+#define _PS_RUNNABLE    2
+#define _PS_ZOMBIE      3
+#define _PS_WAITING     4
+#define _PS_FREED       5
+#define _PS_WAITING_ALL 6
 
 /*****************************************
  * Constants
