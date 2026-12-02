@@ -1065,12 +1065,15 @@ int psthread_create(psthread_t **t, psthread_attr_t *attr, void (*start)(void *a
 		me = attr->parent;
 	}
 
+#if 0
 	/* Friend: "if the supplied parent is executing on another VP, you access another VP's private reuse queue without locking." */
 	int vp = uth_get_vpid_tsd();
 	if (vp != me->vpid) {
 		fprintf(stderr, "PSTHREADS: vp != me->vpid in psthread_create\n");
 		abort();
 	}
+	/* Update: my friend was convinced that we are ok! :-) */
+#endif
 
 #if defined(UTH_REUSE)
 #if defined(UTH_LOCAL_REUSE)

@@ -293,6 +293,21 @@ extern uth_data_t                               *_uth_data;
 #define _UTH_STACK_PAD_SIZE MD_STACK_PAD_SIZE
 
 
+/*
+ * Portability for alignment
+ */
+#if defined(__cplusplus) && __cplusplus >= 201103L
+#define UTH_ALIGNOF(type) alignof(type)
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+#define UTH_ALIGNOF(type) _Alignof(type)
+#elif defined(__GNUC__) || defined(__clang__)
+#define UTH_ALIGNOF(type) __alignof__(type)
+#elif defined(_MSC_VER)
+#define UTH_ALIGNOF(type) __alignof(type)
+#else
+#error "Unsupported alignment operator"
+#endif
+
 /*****************************************
  * Forward declarations
  */

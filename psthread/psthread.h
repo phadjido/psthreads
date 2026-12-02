@@ -51,6 +51,12 @@ typedef int psthread_key_t;
 
 typedef struct psthread_attr_tag {
 	int detachstate;
+
+	/*
+	 * Optional cached descriptor of the calling PSthread.
+	 * If NULL, the runtime calls psthread_self().
+	 * Otherwise, it must refer to the calling PSthread.
+	 */
 	psthread_t parent;
 } psthread_attr_t;
 

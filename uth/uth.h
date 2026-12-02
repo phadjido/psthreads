@@ -38,6 +38,19 @@ extern int uth_init(int stacksize);
 extern uth_t uth_vp_init(int vp, void *arg);
 extern int uth_get_vpid(void);
 extern uth_t uth_create(void (*start)(void *arg), void *arg);
+
+/*
+ * Create a thread using externally allocated stack memory.
+ *
+ * The supplied memory must:
+ * - Be compatible with free().
+ * - Have sufficient size and suitable alignment.
+ * - Match the configured stack size and alignment when
+ *   stack-based self-identification is used.
+ *
+ * Upon successful creation, ownership of the supplied
+ * memory is transferred to UthLib.
+ */
 extern uth_t uth_create_sp(void (*start)(void *arg), void *arg, int stacksize, char *vaddr);
 void uth_reinit(uth_t thread, void (*start)(void *arg), void *arg);
 extern void uth_delete(uth_t t);

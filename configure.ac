@@ -664,16 +664,18 @@ AM_CONDITIONAL(PTH, test ".$emu_uth" = ".yes")
 #==============================================================================
 # Enable debugging
 #==============================================================================
-AC_ARG_ENABLE(debug,
-	AS_HELP_STRING([--enable-debug], [enable debugging (default:disabled)]),
-	if eval "test x$enable_debug = xyes"; then
-		DEBUGFLAG="-g"
-	else
-		DEBUGFLAG=""
-	fi,
-	DEBUGFLAG="")
+AC_ARG_ENABLE([debug],
+    [AS_HELP_STRING([--enable-debug],
+        [enable debugging (default:disabled)])],
+    [if test "x$enable_debug" = "xyes"; then
+        DEBUG_FLAG="-g -DDEBUG"
+    else
+        DEBUG_FLAG=""
+    fi],
+    [DEBUG_FLAG=""])
 
-AC_SUBST(DEBUG_FLAG)
+AC_SUBST([DEBUG_FLAG])
+
 
 #==============================================================================
 # Additional options

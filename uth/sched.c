@@ -529,8 +529,17 @@ uth_t *uth_create_sp(void (*start)(void *arg), void *arg, int stacksize, char *v
 	if (start == NULL || vaddr == NULL || stacksize < UTH_MIN_STACK_SIZE)
 		return NULL;
 
-	//if ((uintptr_t)vaddr % _Alignof(uth_t) != 0 || (size_t)stacksize % _Alignof(uth_t) != 0)
-	//	return NULL;
+#ifdef DEBUG
+	if ((uintptr_t)vaddr % UTH_ALIGNOF(uth_t) != 0 ||
+			(size_t)stacksize % UTH_ALIGNOF(uth_t) != 0)
+		return NULL;
+#endif
+
+#if defined(UTH_SI_SB)
+	if (stacksize != _UTH_STACK_SIZE ||
+			(uintptr_t)vaddr % (size_t)stacksize != 0)
+		return NULL;
+#endif
 
 	stk_size = stacksize;
 	/* Thread/stack allocation and initialization */

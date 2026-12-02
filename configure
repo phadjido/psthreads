@@ -6750,15 +6750,16 @@ fi
 # Check whether --enable-debug was given.
 if test ${enable_debug+y}
 then :
-  enableval=$enable_debug; if eval "test x$enable_debug = xyes"; then
-		DEBUGFLAG="-g"
-	else
-		DEBUGFLAG=""
-	fi
+  enableval=$enable_debug; if test "x$enable_debug" = "xyes"; then
+        DEBUG_FLAG="-g -DDEBUG"
+    else
+        DEBUG_FLAG=""
+    fi
 else case e in #(
-  e) DEBUGFLAG="" ;;
+  e) DEBUG_FLAG="" ;;
 esac
 fi
+
 
 
 
