@@ -834,13 +834,15 @@ These open items do not change the intended programming contract: PSthreads is a
 
 References from the original technical report are retained for historical context. Some original project URLs may no longer be active.
 
-1. Butenhof, D. R. *Programming with POSIX Threads*. Professional Computing Series, Addison-Wesley, ISBN 0-201-63392-2, May 1997.
-2. Engelschall, R. *Portable Multithreading: The Signal Stack Trick for User-Space Thread Creation*. Proceedings of the USENIX Annual Technical Conference, 2000.
-3. Hadjidoukas, P. E. *Implementing Unix ucontext_t Operations on Windows Platforms*. The Code Project, Threads, Processes and IPC, May 2003. Original URL: <http://www.codeproject.com/threads/context.asp>.
-4. Keppel, D. *Tools and Techniques for Building Fast Portable Thread Packages*. University of Washington at Seattle, Technical Report UW-CSE-93-05-06, June 1993.
-5. Netscape Portable Runtime Library (NSPR). Original documentation: <http://www.mozilla.org/docs/refList/refNSPR>.
-6. The Open Group Base Specifications Issue 6, IEEE Std. 1003.1, 2003 Edition. <http://www.opengroup.org/onlinepubs/007904975/>.
-7. State Threads Library for Internet Applications. Original URL: <http://oss.sgi.com/projects/state-threads/>.
+1. Butenhof, D. R. Programming with POSIX Threads. Addison-Wesley Professional Computing Series, Addison-Wesley, May 1997. ISBN: 978-0-201-63392-4. Publisher's website.
+2. Engelschall, R. S. Portable Multithreading: The Signal Stack Trick for User-Space Thread Creation. Proceedings of the USENIX Annual Technical Conference (USENIX ATC 2000), San Diego, California, USA, pp. 239–250, June 2000. Publication | Full text.
+3. Hadjidoukas, P. E. Unix ucontext_t Operations on Windows Platforms. The Code Project, Threads, Processes and IPC, May 2003. Internet Archive | Author's publication list.
+4. Keppel, D. Tools and Techniques for Building Fast Portable Threads Packages. Department of Computer Science and Engineering, University of Washington, Seattle, Technical Report UW-CSE-93-05-06, 1993. Full text (PDF).
+5. Mozilla. Netscape Portable Runtime (NSPR). Documentation | API reference.
+6. The Open Group and IEEE. The Open Group Base Specifications, Issue 6, IEEE Std 1003.1, 2004 Edition. POSIX.1-2004 | User context management: makecontext and swapcontext.
+7. Shekhtman, G., and Abbott, M. State Threads Library for Internet Applications. Original project archive | Source code and subsequent development.
+8. The Open Group and IEEE. The Open Group Base Specifications, Issue 8, IEEE Std 1003.1-2024. Portable Operating System Interface (POSIX), June 2024. POSIX.1-2024 | Single UNIX Specification, Version 5.
+
 
 ### Source files for the updated edition
 
