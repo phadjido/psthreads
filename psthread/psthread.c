@@ -960,6 +960,13 @@ static inline void _psthread_exit(psthread_t *me)
 //	if (me->staticmem == _PS_DESC_PERSISTENT) _lock_acquire(&me->lock);
 
 	_lock_acquire(&me->lock);	// proposed by my friend
+
+	if (me->nchildren != 0) {
+		fprintf(stderr, "[PSTHREADS] Thread %p terminates with %d outstanding joinable children\n",
+										(void *)me, me->nchildren);
+		abort();
+	}
+
 	me->state = _PS_ZOMBIE;
 
 	/* If I am joinable */

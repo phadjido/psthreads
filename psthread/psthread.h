@@ -140,6 +140,23 @@ int psthread_init(int vps, unsigned long stacksize);
 
 int psthread_create (psthread_t *t, psthread_attr_t *att, void (*start)(void *arg), void *arg);
 int psthread_create_ex (psthread_t *t, psthread_attr_t *att, void (*start)(void *arg), void *arg);
+
+/*
+ * PSthreads uses explicit hierarchical synchronization.
+ *
+ * A thread that creates joinable children must call
+ * psthread_waitall() before terminating. No implicit
+ * synchronization is performed upon thread termination.
+ *
+ * Detached children may outlive their parent.
+ *
+ * psthread_waitall() guarantees completion of the children's
+ * computation, but not necessarily completion of descriptor
+ * recycling on other virtual processors.
+ *
+ * Returns 1 if there are no outstanding joinable children,
+ * or 0 if the calling thread suspends to wait for them.
+ */
 int psthread_waitall(void);
 
 int psthread_enqueue(psthread_t thread, int queue);
