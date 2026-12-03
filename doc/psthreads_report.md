@@ -447,10 +447,10 @@ sequenceDiagram
     P->>C: Create and enqueue child
     P->>P: psthread_waitall()
     C->>C: Finish application computation
-    C-->>P: Decrement count; wake parent if last child
+    C-->>P: Decrement count and wake parent if last child
     C->>S: Transfer control for cleanup
     Note over P,S: Parent may resume before cleanup completes
-    S->>S: Recycle context; mark descriptor _PS_FREED; unlock
+    S->>S: Recycle context, mark descriptor _PS_FREED and unlock
     Note over P: Explicit descriptor reuse waits for _PS_FREED
 ```
 
